@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.0/p5.js"></script>
+    <style>
+        body { margin: 0; padding: 20px; font-family: sans-serif; background: #050505; color: white; display: flex; }
+        #controls { width: 300px; padding: 10px; background: rgba(255,255,255,0.1); border-radius: 10px; }
+        .slider-group { margin-bottom: 15px; }
+        label { display: block; font-size: 0.9em; margin-bottom: 5px; }
+        input { width: 100%; }
+        button { width: 100%; padding: 10px; margin: 5px 0; cursor: pointer; border: none; border-radius: 5px; font-weight: bold; }
+        .btn-a { background: #4CAF50; color: white; }
+        .btn-b { background: #f44336; color: white; }
+    </style>
+</head>
+<body>
+    <div id="controls">
+        <h3>🛰️ 위성 컨트롤러</h3>
+        <div class="slider-group">
+            <label>행성 질량 (Gravitational Constant)</label>
+            <input type="range" id="massP" min="1000" max="10000" value="5000">
+        </div>
+        <div class="slider-group">
+            <label>위성 초기 높이</label>
+            <input type="range" id="altitude" min="50" max="250" value="150">
+        </div>
+        <div class="slider-group">
+            <label>초기 속도</label>
+            <input type="range" id="velocity" min="1" max="10" step="0.1" value="5">
+        </div>
+        <button class="btn-a" onclick="startOrbit()">A: 궤도 진입 (Reset)</button>
+        <button class="btn-b" onclick="startFall()">B: 낙하 시작 (De-orbit)</button>
+        <hr>
+        <p id="status">상태: 대기 중</p>
+    </div>
+
+    <script>
+        let pos, vel, acc;
+        let planetMass, satelliteMass = 10;
+        let isOrbiting = false;
+        let isFalling = false;
+        let path = [];
+
+        function setup() {
+            createCanvas(windowWidth - 350, windowHeight - 40);
+            resetSim();
+        }
+
+        function resetSim() {
+            const alt = parseFloat(document.getElementById('altitude').value);
+            const vInit = parseFloat(document.getElementById('velocity').value);
+            
+            pos = createVector(width/2 + alt, height/2);
+            vel = createVector(0, -vInit); // 수직 방향으로 초기 속도 부여
+            path = [];
+            isFalling = false;
+            document.getElementById('status').innerText = "상태: 궤도 순항 중";
+        }
+
+        function startOrbit() {
+            isOrbiting = true;
+            resetSim();
+        }
+
+        function startFall() {
+            if(isOrbiting) {
+                isFalling = true;
+                document.getElementById('status').innerText = "상태: 대기권 재진입 중!";
+            }
+        }
+
+        function draw() {
+            background(5, 5, 15);
+            planetMass = parseFloat(document.getElementById('massP').value);
+
+            // 행성 그리기
+            fill(50, 100, 255);
+            noStroke();
+            circle(width/2, height/2, 80);
+            
+            if (isOrbiting) {
+                let force = createVector(width/2, height/2);
+                force.sub(pos);
+                let distanceSq = constrain(force.magSq(), 500, 50000);
+                
+                // 만유인력 법칙: F = G * (M*m) / r^2
+                let strength = (planetMass * satelliteMass) / distanceSq;
+                force.setMag(strength);
+                
+                acc = force.div(satelliteMass);
+                
+                // 낙하 버튼(B)을 눌렀을 때: 공기 저항 시뮬레이션
+                if (isFalling) {
+                    let drag = vel.copy();
+                    drag.normalize();
+                    drag.mult(-0.02); // 아주 작은 저항력
+                    acc.add(drag);
+                }
+
+                vel.add(acc);
+                pos.add(vel);
+
+                // 궤적 기록
+                path.push(pos.copy());
+                if (path.length > 200) path.shift();
+
+                // 궤적 그리기
+                noFill();
+                stroke(255, 100);
+                beginShape();
+                for (let p of path) vertex(p.x, p.y);
+                endShape();
+
+                // 위성 그리기
+                fill(255, 200, 0);
+                circle(pos.x, pos.y, 10);
+
+                // 충돌 감지
+                if (dist(pos.x, pos.y, width/2, height/2) < 45) {
+                    isOrbiting = false;
+                    document.getElementById('status').innerText = "상태: 충돌/연소 완료";
+                }
+            }
+        }
+    </script>
+</body>
+</html>
